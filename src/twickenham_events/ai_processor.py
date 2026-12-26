@@ -91,10 +91,10 @@ class AIProcessor:
 
     @staticmethod
     def _claude_active() -> bool:
-        """True when a native Claude path is configured (ANTHROPIC_API_KEY present)."""
-        import os
+        """True when an Anthropic key is configured (environment or key file)."""
+        from twickenham_events import claude_provider
 
-        return bool(os.environ.get("ANTHROPIC_API_KEY"))
+        return claude_provider.get_api_key() is not None
 
     def _ai_generate(
         self,
@@ -108,14 +108,13 @@ class AIProcessor:
 
         Priority chain:
           1. local-AI gateway (ai_router) when AI_API_KEY is set;
-          2. native Claude (the in-use model, claude-sonnet-4-6) when
-             ANTHROPIC_API_KEY is set — first-priority native model, aligned
-             with Stopover/Ticked;
-          3. native Gemini (the already-built model) as the final fallback.
+          2. native Claude when an Anthropic key is configured;
+          3. native Gemini (the already-built model) as the final fallback, also
+             used when a Claude call fails for any reason.
 
-        Returns an object exposing ``.text``. Quota/rate errors from Claude are
-        allowed to propagate so the caller's circuit breaker sees the 429.
-        ``timeout`` bounds the native Gemini call.
+        Returns an object exposing ``.text``. Gemini errors propagate, so the
+        caller's circuit breaker sees quota errors and timeouts.
+        ``timeout`` bounds each native call.
         """
         if self._gateway_active():
             try:
@@ -129,8 +128,6 @@ class AIProcessor:
                     exc,
                 )
         if self._claude_active():
-            import os
-
             from twickenham_events import claude_provider
 
             if claude_provider.claude_available():
@@ -138,21 +135,15 @@ class AIProcessor:
                     "ai_processor.claude_model", claude_provider.DEFAULT_CLAUDE_MODEL
                 )
                 try:
-                    return _AIResp(
-                        claude_provider.generate_with_claude(
-                            prompt, os.environ["ANTHROPIC_API_KEY"], model_id
-                        )
+                    text = claude_provider.generate_with_claude(
+                        prompt,
+                        claude_provider.get_api_key() or "",
+                        model_id,
+                        timeout=timeout,
                     )
+                    logging.info("AI answer from Claude (%s)", model_id)
+                    return _AIResp(text)
                 except Exception as exc:
-                    error_str = str(exc)
-                    # Let quota/rate limits propagate so the circuit breaker trips;
-                    # other Claude errors fall through to native Gemini.
-                    if (
-                        "429" in error_str
-                        or "quota" in error_str.lower()
-                        or "rate" in error_str.lower()
-                    ):
-                        raise
                     logging.warning(
                         "native Claude call failed (%s); falling back to Gemini", exc
                     )
@@ -322,7 +313,7 @@ class AIProcessor:
         try:
             # Configure the API
             api_key = self.config.get("ai_processor.api_key")
-            if not api_key and not self._gateway_active():
+            if not (api_key or self._gateway_active() or self._claude_active()):
                 event_type, emoji, mdi_icon = self._get_icons_for_type(
                     self._detect_event_type_fallback(event_name)
                 )
@@ -659,7 +650,7 @@ Response:"""
         try:
             # Configure the API
             api_key = self.config.get("ai_processor.api_key")
-            if not api_key and not self._gateway_active():
+            if not (api_key or self._gateway_active() or self._claude_active()):
                 results = {}
                 for event_name in event_names:
                     event_type, emoji, mdi_icon = self._get_icons_for_type(
@@ -982,7 +973,7 @@ Response:"""
             api_key = self.config.get(
                 "ai_processor.api_key"
             )  # Reuse same API key - config handles ${} expansion
-            if not api_key and not self._gateway_active():
+            if not (api_key or self._gateway_active() or self._claude_active()):
                 return self._detect_event_type_fallback(event_name)
 
             assert GENAI_AVAILABLE
@@ -1153,7 +1144,7 @@ Respond with ONLY the category word (trophy, rugby, concert, or generic), nothin
             # Configure the API - config handles ${VARIABLE} expansion
             api_key = self.config.get("ai_processor.api_key")
 
-            if not api_key and not self._gateway_active():
+            if not (api_key or self._gateway_active() or self._claude_active()):
                 error_msg = "AI processor enabled but no API key provided - check ai_processor.api_key in config"
                 logging.error(error_msg)
                 return original_name, True, error_msg

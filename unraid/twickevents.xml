@@ -39,6 +39,8 @@
   <Config Name="Calendar Enabled" Target="CALENDAR_ENABLED" Default="true" Mode="" Description="Enable ICS calendar generation" Type="Variable" Display="always" Required="false" Mask="false">true</Config>
 
   <!-- AI Processing (Advanced) -->
+  <Config Name="Anthropic API Key" Target="ANTHROPIC_API_KEY" Default="" Mode="" Description="Anthropic API key for AI event names (first choice, optional). Leave empty when using a key file" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="Anthropic API Key File" Target="ANTHROPIC_API_KEY_FILE" Default="" Mode="" Description="Path in the container of a file that holds the Anthropic API key (optional)" Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="Gemini API Key" Target="GEMINI_API_KEY" Default="" Mode="" Description="Google Gemini API key for AI event name shortening (optional)" Type="Variable" Display="advanced" Required="false" Mask="true"/>
   <Config Name="AI Type Detection" Target="TYPE_DETECTION_ENABLED" Default="false" Mode="" Description="Enable AI event type detection" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
   <Config Name="AI Name Shortening" Target="SHORTENING_ENABLED" Default="false" Mode="" Description="Enable AI event name shortening" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>

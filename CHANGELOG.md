@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-26
+
+### Changed
+- Claude (Haiku 5.5) is now the first choice for event names and types, with
+  Gemini as the fallback for any Claude error. The `anthropic` library is now in
+  the image; without it the earlier Claude support never ran.
+
+### Added
+- `ANTHROPIC_API_KEY_FILE`: read the Anthropic key from a file.
+
+### Fixed
+- Claude answers were capped at 256 tokens, too short for a full event list. A
+  cut-off or empty answer now falls back to Gemini instead of being cached.
+
 ## [0.3.10] - 2026-12-26
 
 ### Fixed

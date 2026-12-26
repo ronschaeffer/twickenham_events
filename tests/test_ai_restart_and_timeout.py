@@ -67,6 +67,7 @@ def config(tmp_path):
 def _native_only(monkeypatch):
     monkeypatch.delenv("AI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY_FILE", raising=False)
     monkeypatch.setattr("time.sleep", lambda _s: None)
 
 

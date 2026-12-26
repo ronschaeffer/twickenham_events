@@ -70,7 +70,8 @@ MQTT_BROKER_PORT=${MQTT_BROKER_PORT}
 MQTT_CLIENT_ID=${MQTT_CLIENT_ID}
 MQTT_USERNAME=${MQTT_USERNAME}
 MQTT_PASSWORD=${MQTT_PASSWORD}
-GEMINI_API_KEY=${GEMINI_API_KEY}
+ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}  # Claude, first choice (or ANTHROPIC_API_KEY_FILE=/path/to/key)
+GEMINI_API_KEY=${GEMINI_API_KEY}  # fallback
 ```
 
 Key config sections (excerpt):
@@ -211,7 +212,7 @@ See `docs/DEVELOPMENT.md` for more.
 
 - Validate MQTT/discovery topics with helper scripts
 - Confirm a single running instance per MQTT client_id
-- For AI issues, verify `${GEMINI_API_KEY}` and use cache commands above
+- For AI issues, verify `${ANTHROPIC_API_KEY}` and `${GEMINI_API_KEY}` and use cache commands above
 
 ## Contributing
 

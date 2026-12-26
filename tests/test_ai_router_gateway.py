@@ -7,6 +7,8 @@ When unset, the native model is used (dormant — covered by the existing suite)
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from twickenham_events.ai_processor import AIProcessor, _AIResp
 
 
@@ -136,7 +138,7 @@ def test_ai_generate_uses_claude_when_active_and_no_gateway(monkeypatch):
 
     seen = {}
 
-    def _fake_claude(prompt, api_key, model=None):
+    def _fake_claude(prompt, api_key, model=None, **_kwargs):
         seen["prompt"] = prompt
         seen["model"] = model
         return "ENG v AUS"
@@ -149,7 +151,7 @@ def test_ai_generate_uses_claude_when_active_and_no_gateway(monkeypatch):
         native, "England v Australia", "ai_processor.shortening.gateway_model", "assist"
     )
     assert out.text == "ENG v AUS"
-    assert seen["model"] == "claude-sonnet-4-6"  # the in-use model constant
+    assert seen["model"] == claude_provider.DEFAULT_CLAUDE_MODEL
     native.generate_content.assert_not_called()
 
 
@@ -171,7 +173,10 @@ def test_claude_yields_to_gateway_when_both_set(monkeypatch):
     native.generate_content.assert_not_called()
 
 
-def test_claude_falls_back_to_gemini_on_non_quota_error(monkeypatch):
+@pytest.mark.parametrize(
+    "error", ["upstream 500 server error", "429 rate limit", "Request timed out."]
+)
+def test_claude_falls_back_to_gemini_on_any_error(monkeypatch, error):
     monkeypatch.delenv("AI_API_KEY", raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
     proc, cfg = _proc()
@@ -180,7 +185,7 @@ def test_claude_falls_back_to_gemini_on_non_quota_error(monkeypatch):
     from twickenham_events import claude_provider
 
     def _boom(*a, **k):
-        raise RuntimeError("upstream 500 server error")
+        raise RuntimeError(error)
 
     monkeypatch.setattr(claude_provider, "claude_available", lambda: True)
     monkeypatch.setattr(claude_provider, "generate_with_claude", _boom)
@@ -199,4 +204,5 @@ def test_claude_falls_back_to_gemini_on_non_quota_error(monkeypatch):
 def test_claude_inactive_when_no_key(monkeypatch):
     monkeypatch.delenv("AI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY_FILE", raising=False)
     assert AIProcessor._claude_active() is False

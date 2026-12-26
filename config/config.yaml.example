@@ -74,11 +74,11 @@ calendar:
 ai_processor:
   api_key: "${GEMINI_API_KEY}" # Environment variable (native Gemini fallback)
 
-  # First-priority native model. When ANTHROPIC_API_KEY is set, AI calls go to
+  # First-priority native model. When ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY_FILE) is set, AI calls go to
   # Claude (the in-use model shared with Stopover/Ticked) before falling back to
   # native Gemini. The local-AI gateway (AI_API_KEY -> ai_router) still wins over
   # both. Override the pinned model here if needed.
-  claude_model: "claude-sonnet-4-6"
+  claude_model: "claude-haiku-5-5"
 
   # Event Type Detection (for icons and categorization)
   type_detection:

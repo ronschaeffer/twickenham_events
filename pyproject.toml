@@ -1,6 +1,6 @@
 [project]
 name = "twickenham-events"
-version = "0.3.10"
+version = "0.4.0"
 description = "Fetch and process Twickenham Stadium events"
 authors = [
     { name = "ronschaeffer", email = "ron@ronschaeffer.com" }
@@ -45,6 +45,7 @@ uvicorn = {version = ">=0.20.0", extras = ["standard"]}
 
 [tool.poetry.group.ai.dependencies]
 google-generativeai = "^0.8.0"
+anthropic = "^2.25.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.0"
