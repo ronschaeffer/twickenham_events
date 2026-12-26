@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.10] - 2026-12-26
+
+### Fixed
+- The service could stay "offline" for 20+ minutes after a restart while it
+  waited for Gemini. Gemini calls now time out (240 s for the batch, 30 s for a
+  single event), and a timeout or quota error stops further AI calls for the
+  back-off period instead of trying every event in turn.
+- The AI name cache now works across restarts. Its key used Python's per-process
+  salted `hash()`, so every restart repeated the AI call.
+- The AI name cache honours `ai_processor.shortening.cache_dir`, so it can live
+  on a mounted volume. It was written inside the installed package's folder.
+
 ## [0.3.9] - 2026-11-22
 
 ### Fixed

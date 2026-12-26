@@ -31,7 +31,7 @@ class DummyGenAI:
         def __init__(self, beh):
             self._beh = beh
 
-        def generate_content(self, prompt):
+        def generate_content(self, prompt, **_kwargs):
             return self._beh(prompt)
 
     def GenerativeModel(self, *_args, **_kwargs):

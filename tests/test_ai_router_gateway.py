@@ -104,7 +104,9 @@ def test_ai_generate_falls_back_to_native_on_gateway_error(monkeypatch):
     out = proc._ai_generate(
         native, "X", "ai_processor.shortening.gateway_model", "assist"
     )
-    native.generate_content.assert_called_once_with("X")
+    native.generate_content.assert_called_once_with(
+        "X", request_options={"timeout": 30}
+    )
     assert out.text == "native result"
 
 
@@ -117,7 +119,9 @@ def test_ai_generate_native_when_dormant(monkeypatch):
     out = proc._ai_generate(
         native, "X", "ai_processor.shortening.gateway_model", "assist"
     )
-    native.generate_content.assert_called_once_with("X")
+    native.generate_content.assert_called_once_with(
+        "X", request_options={"timeout": 30}
+    )
     assert out.text == "native"
 
 
@@ -186,7 +190,9 @@ def test_claude_falls_back_to_gemini_on_non_quota_error(monkeypatch):
     out = proc._ai_generate(
         native, "X", "ai_processor.shortening.gateway_model", "assist"
     )
-    native.generate_content.assert_called_once_with("X")
+    native.generate_content.assert_called_once_with(
+        "X", request_options={"timeout": 30}
+    )
     assert out.text == "gemini result"
 
 

@@ -46,7 +46,7 @@ def test_ai_type_detection_with_cache_and_fallback(monkeypatch):
             return None
 
         class _Model:
-            def generate_content(self, prompt):
+            def generate_content(self, prompt, **_kwargs):
                 class R:
                     text = "not-a-valid-type"
 

@@ -3,6 +3,7 @@ AI-powered event processing including type detection, icon mapping, and name sho
 """
 
 from datetime import UTC, datetime
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -22,6 +23,29 @@ except Exception:
     GENAI_AVAILABLE = False
     logging.warning(
         "google.generativeai not available. Event shortening will be disabled."
+    )
+
+
+# Upper bounds (seconds) on a single Gemini call. Without one the client waits
+# 600s, which held up the startup cycle (and the "active" status) for 10+ min.
+DEFAULT_BATCH_TIMEOUT = 240
+DEFAULT_SINGLE_TIMEOUT = 30
+
+
+def _is_backoff_error(error: Exception | str) -> bool:
+    """True for quota, rate-limit and timeout errors: stop calling the AI for now."""
+    text = str(error).lower()
+    return any(
+        marker in text
+        for marker in (
+            "429",
+            "quota",
+            "rate",
+            "504",
+            "deadline",
+            "timeout",
+            "timed out",
+        )
     )
 
 
@@ -73,7 +97,12 @@ class AIProcessor:
         return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
     def _ai_generate(
-        self, native_model, prompt: str, gateway_model_key: str, default_model: str
+        self,
+        native_model,
+        prompt: str,
+        gateway_model_key: str,
+        default_model: str,
+        timeout: float = DEFAULT_SINGLE_TIMEOUT,
     ):
         """Single AI entry point.
 
@@ -86,6 +115,7 @@ class AIProcessor:
 
         Returns an object exposing ``.text``. Quota/rate errors from Claude are
         allowed to propagate so the caller's circuit breaker sees the 429.
+        ``timeout`` bounds the native Gemini call.
         """
         if self._gateway_active():
             try:
@@ -126,7 +156,9 @@ class AIProcessor:
                     logging.warning(
                         "native Claude call failed (%s); falling back to Gemini", exc
                     )
-        return native_model.generate_content(prompt)
+        return native_model.generate_content(
+            prompt, request_options={"timeout": timeout}
+        )
 
     def shortener_circuit_open(self) -> bool:
         """Return True if circuit is open and backoff window hasn't elapsed."""
@@ -571,10 +603,20 @@ Response:"""
         # Both features enabled - use batch AI call
         return self._get_batch_ai_info_impl(event_names)
 
+    @staticmethod
+    def _batch_cache_key(event_names: list[str]) -> str:
+        """Cache key for a fixture list that stays the same across restarts.
+
+        The built-in hash() is salted per process, so it never matched after a
+        restart and every start repeated the AI call.
+        """
+        joined = json.dumps(sorted(event_names), ensure_ascii=False)
+        return f"batch_{hashlib.sha256(joined.encode('utf-8')).hexdigest()[:16]}"
+
     def _get_batch_ai_info_impl(self, event_names: list[str]) -> dict[str, dict]:
         """Implementation of batch AI processing."""
         # Check batch cache first
-        cache_key = f"batch_{hash(tuple(sorted(event_names)))}"
+        cache_key = self._batch_cache_key(event_names)
         if (
             self.config.get("ai_processor.shortening.cache_enabled", True)
             and cache_key in self.cache
@@ -660,7 +702,13 @@ Response:"""
             time.sleep(2)  # Rate limiting
 
             response = self._ai_generate(
-                model, batch_prompt, "ai_processor.shortening.gateway_model", "assist"
+                model,
+                batch_prompt,
+                "ai_processor.shortening.gateway_model",
+                "assist",
+                timeout=self.config.get(
+                    "ai_processor.batch_timeout", DEFAULT_BATCH_TIMEOUT
+                ),
             )
 
             if response and response.text:
@@ -702,27 +750,29 @@ Response:"""
 
         except Exception as e:
             error_str = str(e)
-            # Check for quota/rate limit
-            quota_hit = (
-                "429" in error_str
-                or "quota" in error_str.lower()
-                or "rate" in error_str.lower()
-            )
+            # Check for quota/rate limit/timeout
+            quota_hit = _is_backoff_error(error_str)
             if quota_hit and not self._shortener_circuit_open:
                 self._shortener_circuit_open = True
                 import time as _time
 
                 self._shortener_circuit_open_ts = _time.time()
                 logging.warning(
-                    "AI quota/rate limit encountered; backing off further AI processing"
+                    "AI quota/rate limit or timeout encountered; backing off further AI processing"
                 )
 
-            # Use fallback for all events
+            # Use fallback for all events. With the circuit open this reads cached
+            # AI types where there are any and never calls the AI.
             results = {}
             for event_name in event_names:
-                event_type, emoji, mdi_icon = self._get_icons_for_type(
-                    self._detect_event_type_fallback(event_name)
-                )
+                if quota_hit:
+                    event_type, emoji, mdi_icon = self.get_event_type_and_icons(
+                        event_name
+                    )
+                else:
+                    event_type, emoji, mdi_icon = self._get_icons_for_type(
+                        self._detect_event_type_fallback(event_name)
+                    )
                 results[event_name] = {
                     "short_name": event_name,
                     "event_type": event_type,
@@ -924,6 +974,10 @@ Response:"""
             if not cached_entry.get("error"):
                 return cached_entry.get("type", "generic")
 
+        # Quota or timeout seen recently: don't queue up more slow failures
+        if self.shortener_circuit_open():
+            return self._detect_event_type_fallback(event_name)
+
         try:
             api_key = self.config.get(
                 "ai_processor.api_key"
@@ -976,6 +1030,11 @@ Respond with ONLY the category word (trophy, rugby, concert, or generic), nothin
 
         except Exception as e:
             logging.warning("AI type detection failed for '%s': %s", event_name, e)
+            if _is_backoff_error(e) and not self._shortener_circuit_open:
+                import time as _time
+
+                self._shortener_circuit_open = True
+                self._shortener_circuit_open_ts = _time.time()
             # Cache the failure to avoid repeated API calls
             if self.config.get("ai_processor.type_detection.cache_enabled", True):
                 self.type_cache[event_name] = {
@@ -1302,7 +1361,14 @@ Respond with ONLY the category word (trophy, rugby, concert, or generic), nothin
             return original_name, True, error_msg
 
     def _get_cache_path(self) -> Path:
-        """Get the path to the cache file."""
+        """Get the path to the cache file.
+
+        Uses ``ai_processor.shortening.cache_dir`` when set, so the cache can live
+        on a mounted volume and survive the container being recreated.
+        """
+        cache_dir = self.config.get("ai_processor.shortening.cache_dir")
+        if cache_dir:
+            return Path(cache_dir) / "event_name_cache.json"
         return Path(__file__).parent.parent.parent / "output" / "event_name_cache.json"
 
     def _load_cache(self) -> dict[str, dict[str, str]]:
@@ -1319,7 +1385,7 @@ Respond with ONLY the category word (trophy, rugby, concert, or generic), nothin
     def _save_cache(self) -> None:
         """Save the event name cache to file."""
         cache_path = self._get_cache_path()
-        cache_path.parent.mkdir(exist_ok=True)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             with open(cache_path, "w") as f:
                 json.dump(self.cache, f, indent=2)
