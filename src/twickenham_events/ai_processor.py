@@ -32,6 +32,14 @@ DEFAULT_BATCH_TIMEOUT = 240
 DEFAULT_SINGLE_TIMEOUT = 30
 
 
+# Without this the AI can't tell that a fixture such as "Army v Navy" is rugby.
+VENUE_HINT = (
+    "  All events are at Twickenham, the home of England Rugby: a fixture between"
+    " teams, or an event run by a rugby club such as Harlequins, is rugby unless"
+    " its name says otherwise."
+)
+
+
 def _is_backoff_error(error: Exception | str) -> bool:
     """True for quota, rate-limit and timeout errors: stop calling the AI for now."""
     text = str(error).lower()
@@ -459,6 +467,7 @@ Task 1 - Shorten the name:
 Task 2 - Classify the event type:
 - "trophy" - for finals, championships, cup finals, major tournament finals, or other prestigious competitions
 - "rugby" - for regular rugby matches, internationals, Six Nations, World Cup (non-final), etc.
+{VENUE_HINT}
 - "concert" - for musical performances, artists, bands, tours, etc.
 - "generic" - for anything else (conferences, corporate events, other sports, etc.)
 
@@ -812,6 +821,7 @@ Task 1 - Shorten each event name:
 Task 2 - Classify each event type:
 - "trophy" - for finals, championships, cup finals, major tournament finals, or other prestigious competitions
 - "rugby" - for regular rugby matches, internationals, Six Nations, World Cup (non-final), etc.
+{VENUE_HINT}
 - "concert" - for musical performances, artists, bands, tours, etc.
 - "generic" - for anything else (conferences, corporate events, other sports, etc.)
 
@@ -985,6 +995,7 @@ Response:"""
             prompt = f"""Analyze this event name and classify it into one of these categories:
 - "trophy" - for finals, championships, cup finals, major tournament finals, or other prestigious competitions
 - "rugby" - for regular rugby matches, internationals, Six Nations, World Cup (non-final), etc.
+{VENUE_HINT}
 - "concert" - for musical performances, artists, bands, tours, etc.
 - "generic" - for anything else (conferences, corporate events, other sports, etc.)
 

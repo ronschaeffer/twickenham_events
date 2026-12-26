@@ -116,3 +116,8 @@ def test_one_failed_call_stops_further_ai_calls(config, monkeypatch, error):
     for name in EVENTS:
         single.get_event_type_and_icons(name)
     assert fake.timeouts == [ap.DEFAULT_SINGLE_TIMEOUT]
+
+
+def test_prompt_gives_the_venue(config):
+    prompt = AIProcessor(config)._build_batch_prompt(EVENTS, 25, True)
+    assert ap.VENUE_HINT in prompt
