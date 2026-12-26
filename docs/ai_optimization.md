@@ -43,7 +43,7 @@ print(f"Had error: {result['had_error']}")       # False
 {
     "short_name": str,      # Shortened version or original if shortening disabled/failed
     "event_type": str,      # "trophy", "rugby", "concert", or "generic"
-    "emoji": str,           # Unicode emoji for display ("🏉", "🏆", "🎵", "🏟️")
+    "emoji": str,           # Unicode emoji for display ("🏉", "🏆", "🎤", "🏟️")
     "mdi_icon": str,        # Material Design Icon name ("mdi:rugby", "mdi:trophy", etc.)
     "had_error": bool,      # True if processing failed
     "error_message": str    # Error details if had_error is True, empty string otherwise

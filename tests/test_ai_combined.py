@@ -279,8 +279,8 @@ def test_batch_ai_info_both_enabled_uses_implementation():
         "Ed Sheeran Tour": {
             "short_name": "Ed Sheeran",
             "event_type": "concert",
-            "emoji": "🎵",
-            "mdi_icon": "mdi:music",
+            "emoji": "🎤",
+            "mdi_icon": "mdi:microphone-variant",
             "had_error": False,
             "error_message": "",
         },
@@ -331,7 +331,7 @@ TYPE: concert"""
     assert results["England v Australia"]["emoji"] == "🏉"
     assert results["Ed Sheeran Tour"]["short_name"] == "Ed Sheeran"
     assert results["Ed Sheeran Tour"]["event_type"] == "concert"
-    assert results["Ed Sheeran Tour"]["emoji"] == "🎵"
+    assert results["Ed Sheeran Tour"]["emoji"] == "🎤"
 
 
 def test_parse_batch_response_partial():

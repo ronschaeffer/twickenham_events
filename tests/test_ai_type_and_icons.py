@@ -30,7 +30,7 @@ def test_fallback_type_and_icons_mapping():
     assert t1[0] == "rugby" and t1[1] == "🏉" and t1[2].startswith("mdi:")
 
     t2 = proc.get_event_type_and_icons("Taylor Swift - The Eras Tour Concert")
-    assert t2[0] == "concert" and t2[1] == "🎵"
+    assert t2 == ("concert", "🎤", "mdi:microphone-variant")
 
     t3 = proc.get_event_type_and_icons("World Cup Final")
     assert t3[0] == "trophy" and t3[1] == "🏆"

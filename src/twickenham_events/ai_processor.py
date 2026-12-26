@@ -1104,7 +1104,7 @@ Respond with ONLY the category word (trophy, rugby, concert, or generic), nothin
         icon_mapping = {
             "trophy": ("🏆", "mdi:trophy"),
             "rugby": ("🏉", "mdi:rugby"),
-            "concert": ("🎵", "mdi:music"),
+            "concert": ("🎤", "mdi:microphone-variant"),
             "generic": ("🏟️", "mdi:stadium"),
         }
 
